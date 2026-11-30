@@ -9,9 +9,13 @@
 - A scheduled trigger that can never fire (invalid cron expression, empty cron field, unknown frequency) writes a warning with the automation id, at most once an hour per automation, instead of silently never running. A run that ends in an unexpected exception (anything but a node failure) is also passed to `report()`, so the stack trace is not lost behind the message in the run row.
 - A node that fails while the flow carries on (`_on_error: continue`) and a node that is skipped and stops the flow now write a warning with the run id, the automation and the node key. The run itself ends as before; the log is where the continued failure becomes visible.
 
+### Changed
+
+- The Control Panel bundle is rebuilt against statamic-flow-canvas 1.6.3: the builder's autosave no longer loses the last change (it flushes on leaving, never saves in parallel, and logs a failed save). The bundle inlines that composable, so a site only gets the fix with this release.
+
 ### Upgrading
 
-- No migration, no new config key. The Control Panel bundle is unchanged. `automations:run-due` now ends with exit code 1 when the queue cannot take a job; a cron monitor on that command will see it.
+- No migration, no new config key. The Control Panel bundle is rebuilt (see above). `automations:run-due` now ends with exit code 1 when the queue cannot take a job; a cron monitor on that command will see it.
 
 ## 2.45.1 — 2026-11-17
 
