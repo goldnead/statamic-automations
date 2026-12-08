@@ -73,6 +73,13 @@ namespace Goldnead\StatamicBooking\Events {
             public function __construct(public readonly object $booking) {}
         }
     }
+
+    if (! class_exists(BookingRequested::class, false)) {
+        class BookingRequested
+        {
+            public function __construct(public readonly object $booking) {}
+        }
+    }
 }
 
 namespace Goldnead\Invoices\Events {

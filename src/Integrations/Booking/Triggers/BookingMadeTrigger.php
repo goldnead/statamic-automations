@@ -13,9 +13,7 @@ use Goldnead\StatamicAutomations\Integrations\Booking\Concerns\FlattensBookings;
  * the booking addon, so a redelivered webhook does not send a second
  * confirmation.
  *
- * It does not fire for a booking that still needs approval — that one is
- * `requested` on the addon's side and announces nothing. What reaches here is a
- * slot that is actually taken.
+ * Requests awaiting approval fire `booking.requested` ({@see BookingRequestedTrigger}).
  */
 class BookingMadeTrigger implements AutomationTrigger
 {
