@@ -21,6 +21,13 @@ return [
         'Invoices' => 'Rechnungen',
     ],
 
+    'booking' => [
+        'requested' => [
+            'label' => 'Buchung angefragt',
+            'description' => 'Wenn eine Buchung angefragt wird und auf Bestätigung wartet.',
+        ],
+    ],
+
     'offers' => [
         'seat_pool_opened' => [
             'label' => 'Angebot: Plätze eröffnet',

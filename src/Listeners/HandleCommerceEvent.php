@@ -55,6 +55,7 @@ class HandleCommerceEvent
     /** Booking event class => automation trigger handle. */
     public const BOOKING_TRIGGERS = [
         'Goldnead\\StatamicBooking\\Events\\BookingMade' => 'booking.made',
+        'Goldnead\\StatamicBooking\\Events\\BookingRequested' => 'booking.requested',
         'Goldnead\\StatamicBooking\\Events\\BookingCancelled' => 'booking.cancelled',
         'Goldnead\\StatamicBooking\\Events\\BookingRescheduled' => 'booking.rescheduled',
     ];
