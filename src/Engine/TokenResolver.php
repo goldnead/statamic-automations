@@ -5,6 +5,7 @@ namespace Goldnead\StatamicAutomations\Engine;
 use Goldnead\StatamicAutomations\Context\AutomationContext;
 use Goldnead\StatamicAutomations\Support\SecretStore;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
@@ -120,7 +121,16 @@ class TokenResolver
                 return $truthy ? $parts[0] : ($parts[1] ?? '');
             }, $value);
 
-            if ($next === null || $next === $value) {
+            if ($next === null) {
+                // A regex failure (backtrack limit, bad UTF-8) must not pass unseen: the block stays in the text.
+                Log::warning('statamic-automations: if/unless blocks could not be evaluated.', [
+                    'pcre_error' => preg_last_error(),
+                    'message' => preg_last_error_msg(),
+                ]);
+
+                break;
+            }
+            if ($next === $value) {
                 break;
             }
             $value = $next;

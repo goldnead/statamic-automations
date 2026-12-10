@@ -134,6 +134,19 @@ class TokenResolverTest extends TestCase
         $this->assertSame('ja', $this->resolver()->resolveString($text, AutomationContext::make(['v' => ['x']])));
     }
 
+    public function test_a_regex_failure_in_if_blocks_is_logged_not_swallowed(): void
+    {
+        \Illuminate\Support\Facades\Log::spy();
+        $old = ini_set('pcre.backtrack_limit', '10');
+        try {
+            $this->resolver()->resolveString('{{ if a }}'.str_repeat('x', 500).'{{ /if }}', AutomationContext::make(['a' => 'x']));
+        } finally {
+            ini_set('pcre.backtrack_limit', (string) $old);
+        }
+
+        \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->once();
+    }
+
     public function test_text_without_conditionals_is_untouched(): void
     {
         $this->assertSame('Hi Bob', $this->resolver()->resolveString('Hi {{ n }}', AutomationContext::make(['n' => 'Bob'])));
