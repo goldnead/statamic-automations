@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.45.3 — 2026-12-10
+
+### Fixed
+
+- `send_email`: `{{ if }}`, `{{ else }}` and `{{ unless }}` blocks (nested too) in a mail template are evaluated before the paths are filled in. Before, the variable inside the block was replaced and the block itself reached the recipient as raw text (`Hallo{{ if first_name }} Ada{{ /if }},`). A regex failure is logged instead of passing silently.
+
 ## 2.45.2 — 2026-11-30
 
 ### Fixed
