@@ -101,4 +101,41 @@ class TokenResolverTest extends TestCase
         $this->assertSame('***REDACTED***', $redacted['headers']['apikey']);
         $this->assertSame('application/json', $redacted['headers']['Accept']);
     }
+
+    public function test_if_block_is_evaluated_not_left_raw(): void
+    {
+        $text = 'Hallo{{ if stimmanalyse.first_name }} {{ stimmanalyse.first_name }}{{ /if }},';
+
+        $mit = AutomationContext::make(['stimmanalyse' => ['first_name' => 'Anna']]);
+        $ohne = AutomationContext::make(['stimmanalyse' => ['first_name' => '']]);
+        $fehlt = AutomationContext::make([]);
+
+        $this->assertSame('Hallo Anna,', $this->resolver()->resolveString($text, $mit));
+        $this->assertSame('Hallo,', $this->resolver()->resolveString($text, $ohne));
+        $this->assertSame('Hallo,', $this->resolver()->resolveString($text, $fehlt));
+    }
+
+    public function test_if_else_and_unless_and_nesting(): void
+    {
+        $text = 'A{{ if a }}1{{ if b }}2{{ else }}3{{ /if }}{{ else }}4{{ /if }}|{{ unless a }}u{{ /unless }}';
+
+        $this->assertSame('A12|', $this->resolver()->resolveString($text, AutomationContext::make(['a' => 'x', 'b' => 'y'])));
+        $this->assertSame('A13|', $this->resolver()->resolveString($text, AutomationContext::make(['a' => 'x'])));
+        $this->assertSame('A4|u', $this->resolver()->resolveString($text, AutomationContext::make([])));
+    }
+
+    public function test_if_truthiness_matches_antlers_for_zero_and_empty_array(): void
+    {
+        $text = '{{ if v }}ja{{ else }}nein{{ /if }}';
+
+        foreach ([0, '0', false, null, '', []] as $leer) {
+            $this->assertSame('nein', $this->resolver()->resolveString($text, AutomationContext::make(['v' => $leer])));
+        }
+        $this->assertSame('ja', $this->resolver()->resolveString($text, AutomationContext::make(['v' => ['x']])));
+    }
+
+    public function test_text_without_conditionals_is_untouched(): void
+    {
+        $this->assertSame('Hi Bob', $this->resolver()->resolveString('Hi {{ n }}', AutomationContext::make(['n' => 'Bob'])));
+    }
 }

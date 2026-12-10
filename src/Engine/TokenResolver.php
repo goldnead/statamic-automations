@@ -47,6 +47,8 @@ class TokenResolver
      */
     public function resolveString(string $value, AutomationContext $context): mixed
     {
+        $value = $this->resolveConditionals($value, $context);
+
         // An argument runs to the next `|` or `}`, unless those sit inside a
         // quoted part ("…" or '…') that opens right after the `:` or a `,`.
         // A quote anywhere else, or one without its partner, is a plain
@@ -85,6 +87,55 @@ class TokenResolver
             },
             $value,
         );
+    }
+
+    /**
+     * Evaluate `{{ if path }}…{{ else }}…{{ /if }}` and `{{ unless path }}…{{ /unless }}`
+     * blocks before the tokens are replaced.
+     *
+     * Managed email templates are written for Antlers, and the same template
+     * reaches this resolver through `send_email` (which only knows flat
+     * tokens). Without this step the variable inside the block was replaced and
+     * the `if` itself stayed in the mail as literal text. The condition is the
+     * truthiness of one context path, the way Antlers reads it: null, '',
+     * false, 0, '0' and [] are false. Blocks nest; the innermost goes first.
+     */
+    protected function resolveConditionals(string $value, AutomationContext $context): string
+    {
+        if (! str_contains($value, '{{') || ! preg_match('/\{\{\s*(?:if|unless)\s/', $value)) {
+            return $value;
+        }
+
+        $block = '/\{\{\s*(if|unless)\s+([\w\.\-]+)\s*\}\}((?:(?!\{\{\s*(?:if|unless)\s).)*?)\{\{\s*\/(?:if|unless)\s*\}\}/s';
+
+        for ($i = 0; $i < 25; $i++) {
+            $next = preg_replace_callback($block, function (array $m) use ($context): string {
+                $truthy = $this->isTruthy($this->resolveToken($m[2], $context));
+                if ($m[1] === 'unless') {
+                    $truthy = ! $truthy;
+                }
+
+                $parts = preg_split('/\{\{\s*else\s*\}\}/', $m[3], 2);
+
+                return $truthy ? $parts[0] : ($parts[1] ?? '');
+            }, $value);
+
+            if ($next === null || $next === $value) {
+                break;
+            }
+            $value = $next;
+        }
+
+        return $value;
+    }
+
+    protected function isTruthy(mixed $value): bool
+    {
+        if (is_array($value)) {
+            return $value !== [];
+        }
+
+        return ! in_array($value, [null, '', false, 0, '0', 0.0], true);
     }
 
     /**
