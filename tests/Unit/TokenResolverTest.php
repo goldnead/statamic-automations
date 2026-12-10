@@ -5,6 +5,7 @@ namespace Goldnead\StatamicAutomations\Tests\Unit;
 use Goldnead\StatamicAutomations\Context\AutomationContext;
 use Goldnead\StatamicAutomations\Engine\TokenResolver;
 use Goldnead\StatamicAutomations\Tests\TestCase;
+use Illuminate\Support\Facades\Log;
 
 class TokenResolverTest extends TestCase
 {
@@ -136,7 +137,7 @@ class TokenResolverTest extends TestCase
 
     public function test_a_regex_failure_in_if_blocks_is_logged_not_swallowed(): void
     {
-        \Illuminate\Support\Facades\Log::spy();
+        Log::spy();
         $old = ini_set('pcre.backtrack_limit', '10');
         try {
             $this->resolver()->resolveString('{{ if a }}'.str_repeat('x', 500).'{{ /if }}', AutomationContext::make(['a' => 'x']));
@@ -144,7 +145,7 @@ class TokenResolverTest extends TestCase
             ini_set('pcre.backtrack_limit', (string) $old);
         }
 
-        \Illuminate\Support\Facades\Log::shouldHaveReceived('warning')->once();
+        Log::shouldHaveReceived('warning')->once();
     }
 
     public function test_text_without_conditionals_is_untouched(): void
