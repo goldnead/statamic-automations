@@ -48,6 +48,32 @@ trait FlattensBookings
             'email' => $booking->email ?? null,
             'meeting_url' => $booking->meeting_url ?? null,
             'cancelled_at' => $this->dateOf($booking->cancelled_at ?? null),
+            ...$this->eventTypeOf($event, $booking),
+        ];
+    }
+
+    /**
+     * What was booked and what the guest answered. Only the addon's own
+     * (`native:`) bookings have it; for a provider's booking the fields are
+     * empty, because its payload is the raw webhook and not ours to read.
+     *
+     * `snapshot()` is the event type as it was when the guest booked, and the
+     * current one for bookings from before the addon kept a snapshot.
+     *
+     * @return array<string, mixed>
+     */
+    private function eventTypeOf(object|array $event, object $booking): array
+    {
+        $native = str_starts_with((string) ($booking->endpoint ?? ''), 'native:');
+        $type = $native && method_exists($booking, 'snapshot') ? $booking->snapshot() : null;
+        $answers = $native ? ($this->propertyOf($event, 'payload')['answers'] ?? null) : null;
+
+        return [
+            'event_type' => $type->handle ?? null,
+            'event_title' => $type->title ?? null,
+            'price_cents' => $type->price_cents ?? null,
+            'currency' => $type->currency ?? null,
+            'answers' => is_array($answers) ? array_column($answers, 'value', 'handle') : [],
         ];
     }
 
@@ -68,6 +94,11 @@ trait FlattensBookings
             'email' => 'string',
             'meeting_url' => 'string',
             'cancelled_at' => 'string',
+            'event_type' => 'string',
+            'event_title' => 'string',
+            'price_cents' => 'integer',
+            'currency' => 'string',
+            'answers' => 'array',
         ];
     }
 

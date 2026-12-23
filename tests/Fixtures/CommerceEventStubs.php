@@ -70,7 +70,32 @@ namespace Goldnead\StatamicBooking\Events {
     if (! class_exists(BookingMade::class, false)) {
         class BookingMade
         {
-            public function __construct(public readonly object $booking) {}
+            /** @param array<string, mixed> $payload */
+            public function __construct(public readonly object $booking, public readonly array $payload = []) {}
+        }
+    }
+
+    if (! class_exists(BookingCancelled::class, false)) {
+        class BookingCancelled
+        {
+            /** @param array<string, mixed> $payload */
+            public function __construct(
+                public readonly object $booking,
+                public readonly array $payload = [],
+                public readonly bool $byGuest = false,
+            ) {}
+        }
+    }
+
+    if (! class_exists(BookingRescheduled::class, false)) {
+        class BookingRescheduled
+        {
+            /** @param array<string, mixed> $payload */
+            public function __construct(
+                public readonly object $booking,
+                public readonly array $payload = [],
+                public readonly ?string $previousExternalId = null,
+            ) {}
         }
     }
 }

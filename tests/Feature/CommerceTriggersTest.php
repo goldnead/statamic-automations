@@ -20,10 +20,13 @@ use Goldnead\StatamicAutomations\Models\AutomationRun;
 use Goldnead\StatamicAutomations\Registries\NodeRegistry;
 use Goldnead\StatamicAutomations\Registries\TriggerRegistry;
 use Goldnead\StatamicAutomations\Tests\TestCase;
+use Goldnead\StatamicBooking\Events\BookingCancelled;
 use Goldnead\StatamicBooking\Events\BookingMade;
+use Goldnead\StatamicBooking\Events\BookingRescheduled;
 use Goldnead\StatamicPayments\Events\PaymentRefunded;
 use Goldnead\StatamicPayments\Events\SubscriptionRenewed;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once __DIR__.'/../Fixtures/CommerceEventStubs.php';
 
@@ -448,6 +451,106 @@ class CommerceTriggersTest extends TestCase
         event(new BookingMade((object) ['id' => 2, 'endpoint' => 'lesson']));
 
         $this->assertSame(1, AutomationRun::where('automation_id', $automation->id)->count());
+    }
+
+    /**
+     * @param  class-string  $event
+     */
+    #[DataProvider('bookingEvents')]
+    public function test_a_native_booking_carries_its_event_type_and_answers(string $handle, string $event): void
+    {
+        $paid = $this->automationStartingOn($handle, ['_dispatch_mode' => 'sync']);
+        $paid->nodes()->where('node_key', 'log')->update(['type' => 'filter', 'config' => [
+            'mode' => 'all',
+            'conditions' => [['field' => 'booking.price_cents', 'operator' => 'greater_than', 'value' => 0]],
+        ]]);
+        AutomationNode::create([
+            'automation_id' => $paid->id,
+            'node_key' => 'after',
+            'type' => 'add_log_entry',
+            'config' => ['message' => '{{ booking.event_title }}: {{ booking.answers.mail-einwilligung }}'],
+        ]);
+        AutomationEdge::create(['automation_id' => $paid->id, 'from_node_key' => 'log', 'to_node_key' => 'after']);
+
+        event(new $event(...$this->nativeBooking(9900)));
+
+        $run = AutomationRun::where('automation_id', $paid->id)->sole();
+        $booking = data_get($run->context, 'booking');
+
+        $this->assertSame('accelerator', $booking['event_type']);
+        $this->assertSame('ChoirAccelerator', $booking['event_title']);
+        $this->assertSame(9900, $booking['price_cents']);
+        $this->assertSame('EUR', $booking['currency']);
+        $this->assertSame(['mail-einwilligung' => true, 'chor' => 'Kantorei'], $booking['answers']);
+        $this->assertSame(1, $run->nodeRuns()->where('node_key', 'after')->count());
+
+        event(new $event(...$this->nativeBooking(0)));
+
+        $free = AutomationRun::where('automation_id', $paid->id)->latest('id')->first();
+        $this->assertNotSame($run->id, $free->id);
+        $this->assertSame(0, data_get($free->context, 'booking.price_cents'));
+        $this->assertSame(0, $free->nodeRuns()->where('node_key', 'after')->count());
+    }
+
+    /** @return array<string, array{string, class-string}> */
+    public static function bookingEvents(): array
+    {
+        return [
+            'made' => ['booking.made', BookingMade::class],
+            'cancelled' => ['booking.cancelled', BookingCancelled::class],
+            'rescheduled' => ['booking.rescheduled', BookingRescheduled::class],
+        ];
+    }
+
+    public function test_a_provider_booking_leaves_the_event_type_fields_empty(): void
+    {
+        // The payload is the provider's raw webhook, so nothing in it is read
+        // as ours, even when a key happens to have the same name.
+        $event = new BookingMade(
+            (object) ['id' => 1, 'endpoint' => 'lesson'],
+            ['answers' => [['handle' => 'x', 'value' => 'y']], 'type_snapshot' => ['title' => 'Fremd']],
+        );
+
+        $booking = (new BT\BookingMadeTrigger)->buildContext($event, [])->all()['booking'];
+
+        $this->assertNull($booking['event_type']);
+        $this->assertNull($booking['event_title']);
+        $this->assertNull($booking['price_cents']);
+        $this->assertNull($booking['currency']);
+        $this->assertSame([], $booking['answers']);
+    }
+
+    /**
+     * What the booking addon hands over for a native booking: the model with
+     * `snapshot()` and the payload from `TypeSnapshot::payload()`.
+     *
+     * @return array{object, array<string, mixed>}
+     */
+    private function nativeBooking(int $priceCents): array
+    {
+        $type = ['handle' => 'accelerator', 'title' => 'ChoirAccelerator', 'price_cents' => $priceCents, 'currency' => 'EUR'];
+
+        $booking = new class((object) $type)
+        {
+            public int $id = 7;
+
+            public string $endpoint = 'native:accelerator';
+
+            public function __construct(private object $type) {}
+
+            public function snapshot(): object
+            {
+                return $this->type;
+            }
+        };
+
+        return [$booking, [
+            'type_snapshot' => $type,
+            'answers' => [
+                ['handle' => 'mail-einwilligung', 'label' => 'Einwilligung', 'value' => true],
+                ['handle' => 'chor', 'label' => 'Welcher Chor?', 'value' => 'Kantorei'],
+            ],
+        ]];
     }
 
     public function test_a_payment_event_that_used_to_go_nowhere_now_starts_a_run(): void

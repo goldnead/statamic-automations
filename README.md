@@ -187,6 +187,14 @@ touch.
 *Product* (the exact handle, as before), *Offer* (every way of buying one offer, whichever pricing
 option or amount) and *Pricing option* (exactly one option, for example `offer:kurs:raten3`). The
 last two need statamic-offers for their pickers; the matching works on the handle alone.
+
+**What was booked.** For the booking addon's own bookings (endpoint `native:<handle>`) every
+_(Booking)_ trigger also carries the event type as the guest booked it: `booking.event_type` (its
+handle), `booking.event_title`, `booking.price_cents`, `booking.currency`, and the guest's answers
+by question handle, for example `{{ booking.answers.mail-einwilligung }}`. A condition
+`booking.price_cents` greater than `0` separates paid from free. For bookings that came in from a
+provider these fields are empty.
+
 | Booking Created _(cal.com)_ | cal.com | Somebody booked and it stands. Filterable by event type slug or ID. |
 | Booking Requested _(cal.com)_ | cal.com | Booked but still awaiting confirmation. Not the place for a confirmation mail. |
 | Booking Cancelled _(cal.com)_ | cal.com | An appointment that stood was called off, with the reason. |
