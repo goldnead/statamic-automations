@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Trigger "Commission reversed": the filter "Kind" offers the claw-back after a payout. Before, a flow could not be limited to it.
+
 ## 2.45.3 — 2026-12-10
 
 ### Fixed
