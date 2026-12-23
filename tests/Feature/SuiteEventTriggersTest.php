@@ -3,6 +3,7 @@
 namespace Goldnead\StatamicAutomations\Tests\Feature;
 
 use Goldnead\Affiliates\Events\CommissionEarned;
+use Goldnead\Affiliates\Events\CommissionReversed;
 use Goldnead\Affiliates\Events\PartnerApproved;
 use Goldnead\Courses\Events\LearnerEnrolled;
 use Goldnead\Courses\Events\LessonCompleted;
@@ -444,6 +445,20 @@ class SuiteEventTriggersTest extends TestCase
         $this->assertSame(3000, $context['commission']['amount_cent']);
         $this->assertTrue($trigger->matches(new CommissionEarned($commission), ['kind' => 'sale']));
         $this->assertFalse($trigger->matches(new CommissionEarned($commission), ['kind' => 'jv']));
+    }
+
+    /** Taking back a paid commission has a kind of its own; every kind offered has to be selectable where it occurs. */
+    public function test_a_claw_back_after_payout_can_be_filtered_on(): void
+    {
+        $kinds = fn (string $trigger) => array_column($trigger::schema()[0]['options'], 'value');
+
+        $this->assertContains('clawback', $kinds(AT\CommissionReversedTrigger::class));
+        $this->assertContains('sale', $kinds(AT\CommissionReversedTrigger::class));
+        // Nobody earns a claw-back.
+        $this->assertNotContains('clawback', $kinds(AT\CommissionEarnedTrigger::class));
+
+        $row = (object) ['id' => 12, 'kind' => 'clawback', 'product' => 'offer:kurs', 'amount_cent' => -3000, 'currency' => 'EUR'];
+        $this->assertTrue((new AT\CommissionReversedTrigger)->matches(new CommissionReversed($row), ['kind' => 'clawback']));
     }
 
     // --- the whole path, once per group -------------------------------------

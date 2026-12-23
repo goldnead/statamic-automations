@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.45.4 — 2026-12-23
+
+### Fixed
+
+- Trigger "Commission reversed": the filter "Kind" offers the claw-back after a payout. Before, a flow could not be limited to it.
+- Builder: the search in the node library also finds nodes by section heading, group and description, not only by label and handle.
+
+### Changed
+
+- The Control Panel bundle is rebuilt against statamic-flow-canvas 1.6.4 and Statamic 6.45.0.
+
+### Upgrading
+
+- No migration, no new config key.
+
 ## 2.45.3 — 2026-12-10
 
 ### Fixed

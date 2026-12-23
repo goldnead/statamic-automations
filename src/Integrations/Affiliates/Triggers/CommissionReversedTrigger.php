@@ -25,4 +25,14 @@ class CommissionReversedTrigger extends CommissionEarnedTrigger
     {
         return 'Triggered when a commission is taken back after a refund, a chargeback or by hand.';
     }
+
+    /** The claw-back row has a kind of its own, and only this trigger ever sees one. */
+    public static function schema(): array
+    {
+        $schema = parent::schema();
+        $schema[0]['options'][] = ['value' => 'clawback', 'label' => 'Taken back after payout'];
+        $schema[0]['help'] = 'Leave empty for every kind. A commission that was already paid out comes back as "Taken back after payout", whatever it was earned with.';
+
+        return $schema;
+    }
 }
