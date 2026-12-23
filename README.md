@@ -201,8 +201,8 @@ _(Booking)_ trigger also carries the event type: `booking.event_type` (its handl
 `booking.event_title`, `booking.price_cents` (`0` when it is free), `booking.currency`, and the
 guest's answers by question handle, for example `{{ booking.answers.mail-einwilligung }}`. It is the
 event type as it was when the guest booked; bookings from before the booking addon kept that
-snapshot carry the current one. A checkbox answers `yes` or `no`, so ask for `equals yes`, not for
-"is not empty". For bookings that came in from a provider these fields are empty.
+snapshot carry the current one. A checkbox answers `yes` or `no`, so use a condition
+`equals yes`; "is not empty" and a bare `{{ if … }}` in a mail are true for `no` as well. For bookings that came in from a provider these fields are empty.
 
 ### Logic
 
