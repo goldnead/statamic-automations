@@ -475,42 +475,6 @@ parameters:
 			path: src/Jobs/ResumeDelayedRun.php
 
 		-
-			message: '#^Offset class\-string&literal\-string on array\{Goldnead\\Leadhub\\Events\\LeadHubContactCreated\: ''leadhub\.lead_created'', Goldnead\\Leadhub\\Events\\LeadHubStatusChanged\: ''leadhub\.lead_status…'', Goldnead\\Leadhub\\Events\\LeadHubTagAdded\: ''leadhub\.lead_tag…'', Goldnead\\Leadhub\\Events\\LeadHubNoteAdded\: ''leadhub\.lead_note…'', Goldnead\\Leadhub\\Events\\LeadHubFollowupDue\: ''leadhub\.lead_follow…''\} on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: src/Listeners/HandleLeadHubEvent.php
-
-		-
-			message: '#^Strict comparison using \=\=\= between null and null will always evaluate to true\.$#'
-			identifier: identical.alwaysTrue
-			count: 1
-			path: src/Listeners/HandleLeadHubEvent.php
-
-		-
-			message: '#^Unreachable statement \- code above always terminates\.$#'
-			identifier: deadCode.unreachable
-			count: 1
-			path: src/Listeners/HandleLeadHubEvent.php
-
-		-
-			message: '#^Offset class\-string&literal\-string on array\{Goldnead\\Marketing\\Events\\MarketingSubscribed\: ''marketing\.subscribed'', Goldnead\\Marketing\\Events\\MarketingUnsubscribed\: ''marketing…'', Goldnead\\Marketing\\Events\\CampaignSent\: ''marketing\.campaign…''\} on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: src/Listeners/HandleMarketingEvent.php
-
-		-
-			message: '#^Strict comparison using \=\=\= between null and null will always evaluate to true\.$#'
-			identifier: identical.alwaysTrue
-			count: 1
-			path: src/Listeners/HandleMarketingEvent.php
-
-		-
-			message: '#^Unreachable statement \- code above always terminates\.$#'
-			identifier: deadCode.unreachable
-			count: 1
-			path: src/Listeners/HandleMarketingEvent.php
-
-		-
 			message: '#^Unsafe usage of new static\(\)\.$#'
 			identifier: new.static
 			count: 1
