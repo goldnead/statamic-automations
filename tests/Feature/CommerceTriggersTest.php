@@ -5,6 +5,9 @@ namespace Goldnead\StatamicAutomations\Tests\Feature;
 use Goldnead\Entitlements\Events\EntitlementGranted;
 use Goldnead\Entitlements\Events\EntitlementRevoked;
 use Goldnead\Invoices\Events\CreditNoteIssued;
+use Goldnead\StatamicAutomations\Context\AutomationContext;
+use Goldnead\StatamicAutomations\Engine\ConditionEvaluator;
+use Goldnead\StatamicAutomations\Engine\TokenResolver;
 use Goldnead\StatamicAutomations\Engine\TriggerDispatcher;
 use Goldnead\StatamicAutomations\Engine\WorkflowRunner;
 use Goldnead\StatamicAutomations\Integrations\Booking\Triggers as BT;
@@ -481,10 +484,15 @@ class CommerceTriggersTest extends TestCase
         $this->assertSame('ChoirAccelerator', $booking['event_title']);
         $this->assertSame(9900, $booking['price_cents']);
         $this->assertSame('EUR', $booking['currency']);
-        $this->assertSame(['mail-einwilligung' => true, 'chor' => 'Kantorei'], $booking['answers']);
+        $this->assertSame(['mail-einwilligung' => 'yes', 'chor' => 'Kantorei'], $booking['answers']);
         $this->assertSame(1, $run->nodeRuns()->where('node_key', 'after')->count());
+        $this->assertSame('ChoirAccelerator: yes', app(TokenResolver::class)->resolve(
+            '{{ booking.event_title }}: {{ booking.answers.mail-einwilligung }}',
+            AutomationContext::make(['booking' => $booking]),
+        ));
 
-        event(new $event(...$this->nativeBooking(0)));
+        // The addon stores a free event type as null, not as 0.
+        event(new $event(...$this->nativeBooking(null)));
 
         $free = AutomationRun::where('automation_id', $paid->id)->latest('id')->first();
         $this->assertNotSame($run->id, $free->id);
@@ -500,6 +508,23 @@ class CommerceTriggersTest extends TestCase
             'cancelled' => ['booking.cancelled', BookingCancelled::class],
             'rescheduled' => ['booking.rescheduled', BookingRescheduled::class],
         ];
+    }
+
+    public function test_a_condition_on_a_checkbox_answer_tells_consent_from_refusal(): void
+    {
+        $matches = function (bool $consent, string $value): bool {
+            $context = (new BT\BookingMadeTrigger)->buildContext(new BookingMade(...$this->nativeBooking(null, $consent)), []);
+
+            return app(ConditionEvaluator::class)->evaluate(
+                [['field' => 'booking.answers.mail-einwilligung', 'operator' => 'equals', 'value' => $value]],
+                $context,
+            );
+        };
+
+        $this->assertTrue($matches(true, 'yes'));
+        $this->assertFalse($matches(true, 'no'));
+        $this->assertTrue($matches(false, 'no'));
+        $this->assertFalse($matches(false, 'yes'));
     }
 
     public function test_a_provider_booking_leaves_the_event_type_fields_empty(): void
@@ -526,7 +551,7 @@ class CommerceTriggersTest extends TestCase
      *
      * @return array{object, array<string, mixed>}
      */
-    private function nativeBooking(int $priceCents): array
+    private function nativeBooking(?int $priceCents, bool $consent = true): array
     {
         $type = ['handle' => 'accelerator', 'title' => 'ChoirAccelerator', 'price_cents' => $priceCents, 'currency' => 'EUR'];
 
@@ -547,7 +572,7 @@ class CommerceTriggersTest extends TestCase
         return [$booking, [
             'type_snapshot' => $type,
             'answers' => [
-                ['handle' => 'mail-einwilligung', 'label' => 'Einwilligung', 'value' => true],
+                ['handle' => 'mail-einwilligung', 'label' => 'Einwilligung', 'value' => $consent],
                 ['handle' => 'chor', 'label' => 'Welcher Chor?', 'value' => 'Kantorei'],
             ],
         ]];

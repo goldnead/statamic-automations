@@ -60,6 +60,11 @@ trait FlattensBookings
      * `snapshot()` is the event type as it was when the guest booked, and the
      * current one for bookings from before the addon kept a snapshot.
      *
+     * Two values are made safe to compare. The addon stores "no price" as null,
+     * which no numeric condition matches, so a free event type says 0. And a
+     * checkbox says `yes` or `no`: condition values are strings, and against a
+     * real boolean `equals "no"` would match exactly the guests who agreed.
+     *
      * @return array<string, mixed>
      */
     private function eventTypeOf(object|array $event, object $booking): array
@@ -71,9 +76,12 @@ trait FlattensBookings
         return [
             'event_type' => $type->handle ?? null,
             'event_title' => $type->title ?? null,
-            'price_cents' => $type->price_cents ?? null,
+            'price_cents' => $type === null ? null : ($type->price_cents ?? 0),
             'currency' => $type->currency ?? null,
-            'answers' => is_array($answers) ? array_column($answers, 'value', 'handle') : [],
+            'answers' => array_map(
+                fn (mixed $value) => is_bool($value) ? ($value ? 'yes' : 'no') : $value,
+                is_array($answers) ? array_column($answers, 'value', 'handle') : [],
+            ),
         ];
     }
 

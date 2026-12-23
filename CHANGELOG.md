@@ -4,7 +4,7 @@
 
 ### Added
 
-- The booking triggers carry what was booked: `booking.event_type`, `booking.event_title`, `booking.price_cents`, `booking.currency` and `booking.answers` (by question handle). Only for the booking addon's own bookings (`native:<handle>`); for a provider's booking the fields are empty. The answers are stored with the run, like the name and address already are.
+- The booking triggers carry what was booked: `booking.event_type`, `booking.event_title`, `booking.price_cents` (`0` when free), `booking.currency` and `booking.answers` (by question handle, a checkbox as `yes` or `no`). Only for the booking addon's own bookings (`native:<handle>`); for a provider's booking the fields are empty. The answers are stored with the run, like the name and address already are.
 
 ## 2.45.3 — 2026-12-10
 

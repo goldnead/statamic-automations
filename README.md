@@ -188,13 +188,6 @@ touch.
 option or amount) and *Pricing option* (exactly one option, for example `offer:kurs:raten3`). The
 last two need statamic-offers for their pickers; the matching works on the handle alone.
 
-**What was booked.** For the booking addon's own bookings (endpoint `native:<handle>`) every
-_(Booking)_ trigger also carries the event type as the guest booked it: `booking.event_type` (its
-handle), `booking.event_title`, `booking.price_cents`, `booking.currency`, and the guest's answers
-by question handle, for example `{{ booking.answers.mail-einwilligung }}`. A condition
-`booking.price_cents` greater than `0` separates paid from free. For bookings that came in from a
-provider these fields are empty.
-
 | Booking Created _(cal.com)_ | cal.com | Somebody booked and it stands. Filterable by event type slug or ID. |
 | Booking Requested _(cal.com)_ | cal.com | Booked but still awaiting confirmation. Not the place for a confirmation mail. |
 | Booking Cancelled _(cal.com)_ | cal.com | An appointment that stood was called off, with the reason. |
@@ -202,6 +195,14 @@ provider these fields are empty.
 | Booking Rescheduled _(cal.com)_ | cal.com | Moved. cal.com replaces rather than edits: `uid` is the new booking, `rescheduled_from_uid` the old. |
 | Webhook Received _(Webhook Manager)_ | Webhook Manager | An inbound endpoint receives a validated request |
 | Outbound Webhook Failed _(Webhook Manager)_ | Webhook Manager | A delivery exhausts its retries and fails for good |
+
+**What was booked.** For the booking addon's own bookings (endpoint `native:<handle>`) every
+_(Booking)_ trigger also carries the event type: `booking.event_type` (its handle),
+`booking.event_title`, `booking.price_cents` (`0` when it is free), `booking.currency`, and the
+guest's answers by question handle, for example `{{ booking.answers.mail-einwilligung }}`. It is the
+event type as it was when the guest booked; bookings from before the booking addon kept that
+snapshot carry the current one. A checkbox answers `yes` or `no`, so ask for `equals yes`, not for
+"is not empty". For bookings that came in from a provider these fields are empty.
 
 ### Logic
 
