@@ -510,7 +510,9 @@ class CommerceTriggersTest extends TestCase
         $this->assertSame('ChoirAccelerator', $booking['event_title']);
         $this->assertSame(9900, $booking['price_cents']);
         $this->assertSame('EUR', $booking['currency']);
-        $this->assertSame(['mail-einwilligung' => 'yes', 'chor' => 'Kantorei'], $booking['answers']);
+        // MySQL stores the keys of a JSON column in an order of its own.
+        ksort($booking['answers']);
+        $this->assertSame(['chor' => 'Kantorei', 'mail-einwilligung' => 'yes'], $booking['answers']);
         $this->assertSame(1, $run->nodeRuns()->where('node_key', 'after')->count());
         $this->assertSame('ChoirAccelerator: yes', app(TokenResolver::class)->resolve(
             '{{ booking.event_title }}: {{ booking.answers.mail-einwilligung }}',
