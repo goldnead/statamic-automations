@@ -21,6 +21,7 @@ use Goldnead\StatamicAutomations\Registries\NodeRegistry;
 use Goldnead\StatamicAutomations\Registries\TriggerRegistry;
 use Goldnead\StatamicAutomations\Tests\TestCase;
 use Goldnead\StatamicBooking\Events\BookingMade;
+use Goldnead\StatamicBooking\Events\BookingRequested;
 use Goldnead\StatamicPayments\Events\PaymentRefunded;
 use Goldnead\StatamicPayments\Events\SubscriptionRenewed;
 use Illuminate\Support\Facades\Queue;
@@ -88,6 +89,7 @@ class CommerceTriggersTest extends TestCase
 
         $this->assertSame([
             'booking.made',
+            'booking.requested',
             'booking.cancelled',
             'booking.rescheduled',
         ], array_values(HandleCommerceEvent::BOOKING_TRIGGERS));
@@ -121,7 +123,7 @@ class CommerceTriggersTest extends TestCase
 
     // --- registration -------------------------------------------------------
 
-    public function test_all_sixteen_new_triggers_are_registered_when_the_siblings_are_detected(): void
+    public function test_triggers_are_registered_when_the_siblings_are_detected(): void
     {
         $nodes = app(NodeRegistry::class);
 
@@ -138,6 +140,7 @@ class CommerceTriggersTest extends TestCase
             'entitlements.renewed',
             'entitlements.pending',
             'booking.made',
+            'booking.requested',
             'booking.cancelled',
             'booking.rescheduled',
             'invoices.issued',
@@ -191,6 +194,7 @@ class CommerceTriggersTest extends TestCase
             ET\EntitlementRenewedTrigger::class => ['entitlement', 'previous_expires_at', 'actor'],
             ET\EntitlementPendingTrigger::class => ['entitlement', 'subscriber', 'previous_state', 'actor'],
             BT\BookingMadeTrigger::class => ['booking'],
+            BT\BookingRequestedTrigger::class => ['booking'],
             BT\BookingCancelledTrigger::class => ['booking'],
             BT\BookingRescheduledTrigger::class => ['booking'],
             IT\InvoiceIssuedTrigger::class => ['invoice'],
@@ -450,6 +454,28 @@ class CommerceTriggersTest extends TestCase
         $this->assertSame(1, AutomationRun::where('automation_id', $automation->id)->count());
     }
 
+    public function test_a_booking_request_starts_only_the_matching_request_automation(): void
+    {
+        Queue::fake();
+
+        $requested = $this->automationStartingOn('booking.requested', ['endpoint' => 'lesson']);
+        $made = $this->automationStartingOn('booking.made', ['endpoint' => 'lesson']);
+
+        event(new BookingRequested((object) ['id' => 1, 'endpoint' => 'consultation', 'status' => 'requested']));
+        $this->assertSame(0, AutomationRun::where('automation_id', $requested->id)->count());
+
+        event(new BookingRequested((object) ['id' => 2, 'endpoint' => 'lesson', 'status' => 'requested']));
+        $this->assertSame(1, AutomationRun::where('automation_id', $requested->id)->count());
+        $run = AutomationRun::where('automation_id', $requested->id)->sole();
+        $this->assertSame(2, data_get($run->context, 'booking.id'));
+        $this->assertSame('requested', data_get($run->context, 'booking.status'));
+        $this->assertSame(0, AutomationRun::where('automation_id', $made->id)->count());
+
+        event(new BookingMade((object) ['id' => 2, 'endpoint' => 'lesson', 'status' => 'confirmed']));
+        $this->assertSame(1, AutomationRun::where('automation_id', $requested->id)->count());
+        $this->assertSame(1, AutomationRun::where('automation_id', $made->id)->count());
+    }
+
     public function test_a_payment_event_that_used_to_go_nowhere_now_starts_a_run(): void
     {
         Queue::fake();
@@ -578,6 +604,7 @@ class CommerceTriggersTest extends TestCase
             ET\EntitlementRenewedTrigger::class,
             ET\EntitlementPendingTrigger::class,
             BT\BookingMadeTrigger::class,
+            BT\BookingRequestedTrigger::class,
             BT\BookingCancelledTrigger::class,
             BT\BookingRescheduledTrigger::class,
             IT\InvoiceIssuedTrigger::class,
@@ -586,7 +613,7 @@ class CommerceTriggersTest extends TestCase
     }
 
     /**
-     * One event object carrying every property any of the sixteen reads, so a
+     * One event object carrying every property any of the triggers reads, so a
      * single fixture can exercise all of them.
      */
     private function sampleEvent(): object

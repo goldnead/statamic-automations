@@ -970,6 +970,7 @@ class ServiceProvider extends AddonServiceProvider
         if ($detector->hasBooking()) {
             foreach ([
                 BT\BookingMadeTrigger::class,
+                BT\BookingRequestedTrigger::class,
                 BT\BookingCancelledTrigger::class,
                 BT\BookingRescheduledTrigger::class,
             ] as $triggerClass) {

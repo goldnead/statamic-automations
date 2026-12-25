@@ -91,6 +91,7 @@ class CommerceIntegrationAbsentTest extends TestCase
             'entitlements.renewed',
             'entitlements.pending',
             'booking.made',
+            'booking.requested',
             'booking.cancelled',
             'booking.rescheduled',
             'invoices.issued',

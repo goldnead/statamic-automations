@@ -7,9 +7,9 @@ namespace Goldnead\StatamicAutomations\Integrations\Booking\Concerns;
  *
  * `endpoint` is the field to notice. A site runs several booking endpoints at
  * once — a free consultation and a paid lesson are different funnels with
- * different secrets — and every one of them fires the same three events. A flow
+ * different secrets — and they share the same booking event fields. A flow
  * that does not filter on it will send the paid-lesson mail to somebody who
- * booked a free call, which is why the filter is on all three triggers and the
+ * booked a free call, which is why the filter is on all booking triggers and the
  * field is in every context.
  */
 trait FlattensBookings

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Booking integrations can start automations on `booking.requested` when a booking awaits confirmation. Once a booking is confirmed, it fires `booking.made`.
+
 ## 2.45.4 — 2026-12-23
 
 ### Fixed
