@@ -5,6 +5,9 @@ namespace Goldnead\StatamicAutomations\Tests\Feature;
 use Goldnead\Entitlements\Events\EntitlementGranted;
 use Goldnead\Entitlements\Events\EntitlementRevoked;
 use Goldnead\Invoices\Events\CreditNoteIssued;
+use Goldnead\StatamicAutomations\Context\AutomationContext;
+use Goldnead\StatamicAutomations\Engine\ConditionEvaluator;
+use Goldnead\StatamicAutomations\Engine\TokenResolver;
 use Goldnead\StatamicAutomations\Engine\TriggerDispatcher;
 use Goldnead\StatamicAutomations\Engine\WorkflowRunner;
 use Goldnead\StatamicAutomations\Integrations\Booking\Triggers as BT;
@@ -20,10 +23,14 @@ use Goldnead\StatamicAutomations\Models\AutomationRun;
 use Goldnead\StatamicAutomations\Registries\NodeRegistry;
 use Goldnead\StatamicAutomations\Registries\TriggerRegistry;
 use Goldnead\StatamicAutomations\Tests\TestCase;
+use Goldnead\StatamicBooking\Events\BookingCancelled;
 use Goldnead\StatamicBooking\Events\BookingMade;
+use Goldnead\StatamicBooking\Events\BookingRequested;
+use Goldnead\StatamicBooking\Events\BookingRescheduled;
 use Goldnead\StatamicPayments\Events\PaymentRefunded;
 use Goldnead\StatamicPayments\Events\SubscriptionRenewed;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once __DIR__.'/../Fixtures/CommerceEventStubs.php';
 
@@ -88,6 +95,7 @@ class CommerceTriggersTest extends TestCase
 
         $this->assertSame([
             'booking.made',
+            'booking.requested',
             'booking.cancelled',
             'booking.rescheduled',
         ], array_values(HandleCommerceEvent::BOOKING_TRIGGERS));
@@ -121,7 +129,7 @@ class CommerceTriggersTest extends TestCase
 
     // --- registration -------------------------------------------------------
 
-    public function test_all_sixteen_new_triggers_are_registered_when_the_siblings_are_detected(): void
+    public function test_triggers_are_registered_when_the_siblings_are_detected(): void
     {
         $nodes = app(NodeRegistry::class);
 
@@ -138,6 +146,7 @@ class CommerceTriggersTest extends TestCase
             'entitlements.renewed',
             'entitlements.pending',
             'booking.made',
+            'booking.requested',
             'booking.cancelled',
             'booking.rescheduled',
             'invoices.issued',
@@ -191,6 +200,7 @@ class CommerceTriggersTest extends TestCase
             ET\EntitlementRenewedTrigger::class => ['entitlement', 'previous_expires_at', 'actor'],
             ET\EntitlementPendingTrigger::class => ['entitlement', 'subscriber', 'previous_state', 'actor'],
             BT\BookingMadeTrigger::class => ['booking'],
+            BT\BookingRequestedTrigger::class => ['booking'],
             BT\BookingCancelledTrigger::class => ['booking'],
             BT\BookingRescheduledTrigger::class => ['booking'],
             IT\InvoiceIssuedTrigger::class => ['invoice'],
@@ -450,6 +460,153 @@ class CommerceTriggersTest extends TestCase
         $this->assertSame(1, AutomationRun::where('automation_id', $automation->id)->count());
     }
 
+    public function test_a_booking_request_starts_only_the_matching_request_automation(): void
+    {
+        Queue::fake();
+
+        $requested = $this->automationStartingOn('booking.requested', ['endpoint' => 'lesson']);
+        $made = $this->automationStartingOn('booking.made', ['endpoint' => 'lesson']);
+
+        event(new BookingRequested((object) ['id' => 1, 'endpoint' => 'consultation', 'status' => 'requested']));
+        $this->assertSame(0, AutomationRun::where('automation_id', $requested->id)->count());
+
+        event(new BookingRequested((object) ['id' => 2, 'endpoint' => 'lesson', 'status' => 'requested']));
+        $this->assertSame(1, AutomationRun::where('automation_id', $requested->id)->count());
+        $run = AutomationRun::where('automation_id', $requested->id)->sole();
+        $this->assertSame(2, data_get($run->context, 'booking.id'));
+        $this->assertSame('requested', data_get($run->context, 'booking.status'));
+        $this->assertSame(0, AutomationRun::where('automation_id', $made->id)->count());
+
+        event(new BookingMade((object) ['id' => 2, 'endpoint' => 'lesson', 'status' => 'confirmed']));
+        $this->assertSame(1, AutomationRun::where('automation_id', $requested->id)->count());
+        $this->assertSame(1, AutomationRun::where('automation_id', $made->id)->count());
+    }
+
+    /**
+     * @param  class-string  $event
+     */
+    #[DataProvider('bookingEvents')]
+    public function test_a_native_booking_carries_its_event_type_and_answers(string $handle, string $event): void
+    {
+        $paid = $this->automationStartingOn($handle, ['_dispatch_mode' => 'sync']);
+        $paid->nodes()->where('node_key', 'log')->update(['type' => 'filter', 'config' => [
+            'mode' => 'all',
+            'conditions' => [['field' => 'booking.price_cents', 'operator' => 'greater_than', 'value' => 0]],
+        ]]);
+        AutomationNode::create([
+            'automation_id' => $paid->id,
+            'node_key' => 'after',
+            'type' => 'add_log_entry',
+            'config' => ['message' => '{{ booking.event_title }}: {{ booking.answers.mail-einwilligung }}'],
+        ]);
+        AutomationEdge::create(['automation_id' => $paid->id, 'from_node_key' => 'log', 'to_node_key' => 'after']);
+
+        event(new $event(...$this->nativeBooking(9900)));
+
+        $run = AutomationRun::where('automation_id', $paid->id)->sole();
+        $booking = data_get($run->context, 'booking');
+
+        $this->assertSame('accelerator', $booking['event_type']);
+        $this->assertSame('ChoirAccelerator', $booking['event_title']);
+        $this->assertSame(9900, $booking['price_cents']);
+        $this->assertSame('EUR', $booking['currency']);
+        // MySQL stores the keys of a JSON column in an order of its own.
+        ksort($booking['answers']);
+        $this->assertSame(['chor' => 'Kantorei', 'mail-einwilligung' => 'yes'], $booking['answers']);
+        $this->assertSame(1, $run->nodeRuns()->where('node_key', 'after')->count());
+        $this->assertSame('ChoirAccelerator: yes', app(TokenResolver::class)->resolve(
+            '{{ booking.event_title }}: {{ booking.answers.mail-einwilligung }}',
+            AutomationContext::make(['booking' => $booking]),
+        ));
+
+        // The addon stores a free event type as null, not as 0.
+        event(new $event(...$this->nativeBooking(null)));
+
+        $free = AutomationRun::where('automation_id', $paid->id)->latest('id')->first();
+        $this->assertNotSame($run->id, $free->id);
+        $this->assertSame(0, data_get($free->context, 'booking.price_cents'));
+        $this->assertSame(0, $free->nodeRuns()->where('node_key', 'after')->count());
+    }
+
+    /** @return array<string, array{string, class-string}> */
+    public static function bookingEvents(): array
+    {
+        return [
+            'requested' => ['booking.requested', BookingRequested::class],
+            'made' => ['booking.made', BookingMade::class],
+            'cancelled' => ['booking.cancelled', BookingCancelled::class],
+            'rescheduled' => ['booking.rescheduled', BookingRescheduled::class],
+        ];
+    }
+
+    public function test_a_condition_on_a_checkbox_answer_tells_consent_from_refusal(): void
+    {
+        $matches = function (bool $consent, string $value): bool {
+            $context = (new BT\BookingMadeTrigger)->buildContext(new BookingMade(...$this->nativeBooking(null, $consent)), []);
+
+            return app(ConditionEvaluator::class)->evaluate(
+                [['field' => 'booking.answers.mail-einwilligung', 'operator' => 'equals', 'value' => $value]],
+                $context,
+            );
+        };
+
+        $this->assertTrue($matches(true, 'yes'));
+        $this->assertFalse($matches(true, 'no'));
+        $this->assertTrue($matches(false, 'no'));
+        $this->assertFalse($matches(false, 'yes'));
+    }
+
+    public function test_a_provider_booking_leaves_the_event_type_fields_empty(): void
+    {
+        // The payload is the provider's raw webhook, so nothing in it is read
+        // as ours, even when a key happens to have the same name.
+        $event = new BookingMade(
+            (object) ['id' => 1, 'endpoint' => 'lesson'],
+            ['answers' => [['handle' => 'x', 'value' => 'y']], 'type_snapshot' => ['title' => 'Fremd']],
+        );
+
+        $booking = (new BT\BookingMadeTrigger)->buildContext($event, [])->all()['booking'];
+
+        $this->assertNull($booking['event_type']);
+        $this->assertNull($booking['event_title']);
+        $this->assertNull($booking['price_cents']);
+        $this->assertNull($booking['currency']);
+        $this->assertSame([], $booking['answers']);
+    }
+
+    /**
+     * What the booking addon hands over for a native booking: the model with
+     * `snapshot()` and the payload from `TypeSnapshot::payload()`.
+     *
+     * @return array{object, array<string, mixed>}
+     */
+    private function nativeBooking(?int $priceCents, bool $consent = true): array
+    {
+        $type = ['handle' => 'accelerator', 'title' => 'ChoirAccelerator', 'price_cents' => $priceCents, 'currency' => 'EUR'];
+
+        $booking = new class((object) $type)
+        {
+            public int $id = 7;
+
+            public string $endpoint = 'native:accelerator';
+
+            public function __construct(private object $type) {}
+
+            public function snapshot(): object
+            {
+                return $this->type;
+            }
+        };
+
+        return [$booking, [
+            'type_snapshot' => $type,
+            'answers' => [
+                ['handle' => 'mail-einwilligung', 'label' => 'Einwilligung', 'value' => $consent],
+                ['handle' => 'chor', 'label' => 'Welcher Chor?', 'value' => 'Kantorei'],
+            ],
+        ]];
+    }
+
     public function test_a_payment_event_that_used_to_go_nowhere_now_starts_a_run(): void
     {
         Queue::fake();
@@ -578,6 +735,7 @@ class CommerceTriggersTest extends TestCase
             ET\EntitlementRenewedTrigger::class,
             ET\EntitlementPendingTrigger::class,
             BT\BookingMadeTrigger::class,
+            BT\BookingRequestedTrigger::class,
             BT\BookingCancelledTrigger::class,
             BT\BookingRescheduledTrigger::class,
             IT\InvoiceIssuedTrigger::class,
@@ -586,7 +744,7 @@ class CommerceTriggersTest extends TestCase
     }
 
     /**
-     * One event object carrying every property any of the sixteen reads, so a
+     * One event object carrying every property any of the triggers reads, so a
      * single fixture can exercise all of them.
      */
     private function sampleEvent(): object
