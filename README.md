@@ -163,6 +163,7 @@ touch.
 | Access Expired _(Entitlements)_ | Entitlements | The window closed on its own. Comes from a scheduled pass, so it can arrive after the fact. |
 | Access Renewed _(Entitlements)_ | Entitlements | An existing grant runs longer. Not a second Access Granted, or you greet the same person every month. |
 | Access Pending Confirmation _(Entitlements)_ | Entitlements | Parked awaiting a double opt-in. Nobody has access yet, so do not deliver here. |
+| Booking Requested _(Booking)_ | Booking | Requested but still awaiting confirmation. Booking Made follows once it is confirmed. |
 | Booking Made _(Booking)_ | Booking | A slot is taken. Filterable by endpoint, which a site with more than one needs. |
 | Booking Cancelled _(Booking)_ | Booking | Cancelled or rejected; `status` tells the two apart. |
 | Booking Rescheduled _(Booking)_ | Booking | Moved to a different time. The only one here that can repeat on a redelivery. |
@@ -187,6 +188,7 @@ touch.
 *Product* (the exact handle, as before), *Offer* (every way of buying one offer, whichever pricing
 option or amount) and *Pricing option* (exactly one option, for example `offer:kurs:raten3`). The
 last two need statamic-offers for their pickers; the matching works on the handle alone.
+
 | Booking Created _(cal.com)_ | cal.com | Somebody booked and it stands. Filterable by event type slug or ID. |
 | Booking Requested _(cal.com)_ | cal.com | Booked but still awaiting confirmation. Not the place for a confirmation mail. |
 | Booking Cancelled _(cal.com)_ | cal.com | An appointment that stood was called off, with the reason. |
@@ -194,6 +196,14 @@ last two need statamic-offers for their pickers; the matching works on the handl
 | Booking Rescheduled _(cal.com)_ | cal.com | Moved. cal.com replaces rather than edits: `uid` is the new booking, `rescheduled_from_uid` the old. |
 | Webhook Received _(Webhook Manager)_ | Webhook Manager | An inbound endpoint receives a validated request |
 | Outbound Webhook Failed _(Webhook Manager)_ | Webhook Manager | A delivery exhausts its retries and fails for good |
+
+**What was booked.** For the booking addon's own bookings (endpoint `native:<handle>`) every
+_(Booking)_ trigger also carries the event type: `booking.event_type` (its handle),
+`booking.event_title`, `booking.price_cents` (`0` when it is free), `booking.currency`, and the
+guest's answers by question handle, for example `{{ booking.answers.mail-einwilligung }}`. It is the
+event type as it was when the guest booked; bookings from before the booking addon kept that
+snapshot carry the current one. A checkbox answers `yes` or `no`, so use a condition
+`equals yes`; "is not empty" and a bare `{{ if … }}` in a mail are true for `no` as well. For bookings that came in from a provider these fields are empty.
 
 ### Logic
 
@@ -357,7 +367,7 @@ event with no brand while none is current starts nothing and logs a warning.
 
 **Funnels map.** statamic-funnels can point its map at an automation. A card shows the automation's name, whether it is on, a link to its editor and the runs started over the period (test runs left out). The map stores only the automation's handle; everything else is read here each time the map is shown.
 | Entitlements | `Goldnead\Entitlements\EntitlementManager` | 5 entitlement triggers + 2 actions |
-| Booking | `Goldnead\StatamicBooking\Models\Booking` | 3 booking triggers |
+| Booking | `Goldnead\StatamicBooking\Models\Booking` | 4 booking triggers |
 | Invoices | `Goldnead\Invoices\InvoiceWriter` | 3 invoice triggers + 2 actions |
 
 **cal.com is the exception**: not an addon, not detected, no dependency. The connector brings its

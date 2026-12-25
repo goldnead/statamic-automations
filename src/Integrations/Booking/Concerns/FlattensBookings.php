@@ -48,6 +48,40 @@ trait FlattensBookings
             'email' => $booking->email ?? null,
             'meeting_url' => $booking->meeting_url ?? null,
             'cancelled_at' => $this->dateOf($booking->cancelled_at ?? null),
+            ...$this->eventTypeOf($event, $booking),
+        ];
+    }
+
+    /**
+     * What was booked and what the guest answered. Only the addon's own
+     * (`native:`) bookings have it; for a provider's booking the fields are
+     * empty, because its payload is the raw webhook and not ours to read.
+     *
+     * `snapshot()` is the event type as it was when the guest booked, and the
+     * current one for bookings from before the addon kept a snapshot.
+     *
+     * Two values are made safe to compare. The addon stores "no price" as null,
+     * which no numeric condition matches, so a free event type says 0. And a
+     * checkbox says `yes` or `no`: condition values are strings, and against a
+     * real boolean `equals "no"` would match exactly the guests who agreed.
+     *
+     * @return array<string, mixed>
+     */
+    private function eventTypeOf(object|array $event, object $booking): array
+    {
+        $native = str_starts_with((string) ($booking->endpoint ?? ''), 'native:');
+        $type = $native && method_exists($booking, 'snapshot') ? $booking->snapshot() : null;
+        $answers = $native ? ($this->propertyOf($event, 'payload')['answers'] ?? null) : null;
+
+        return [
+            'event_type' => $type->handle ?? null,
+            'event_title' => $type->title ?? null,
+            'price_cents' => $type === null ? null : ($type->price_cents ?? 0),
+            'currency' => $type->currency ?? null,
+            'answers' => array_map(
+                fn (mixed $value) => is_bool($value) ? ($value ? 'yes' : 'no') : $value,
+                is_array($answers) ? array_column($answers, 'value', 'handle') : [],
+            ),
         ];
     }
 
@@ -68,6 +102,11 @@ trait FlattensBookings
             'email' => 'string',
             'meeting_url' => 'string',
             'cancelled_at' => 'string',
+            'event_type' => 'string',
+            'event_title' => 'string',
+            'price_cents' => 'integer',
+            'currency' => 'string',
+            'answers' => 'array',
         ];
     }
 

@@ -5,6 +5,7 @@
 ### Added
 
 - Booking integrations can start automations on `booking.requested` when a booking awaits confirmation. Once a booking is confirmed, it fires `booking.made`.
+- The booking triggers carry what was booked: `booking.event_type`, `booking.event_title`, `booking.price_cents` (`0` when free), `booking.currency` and `booking.answers` (by question handle, a checkbox as `yes` or `no`). Only for the booking addon's own bookings (`native:<handle>`); for a provider's booking the fields are empty. The answers are stored with the run, like the name and address already are.
 
 ## 2.45.4 — 2026-12-23
 
