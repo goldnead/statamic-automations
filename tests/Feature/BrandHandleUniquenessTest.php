@@ -80,6 +80,9 @@ it('still lets two brands hold the same handle', function () {
 });
 
 it('stamps, disambiguates and tightens when an existing install upgrades', function () {
+    // Loosens and re-tightens a column: DDL, which commits under MySQL.
+    $this->schemaWasChanged();
+
     // Reproduce a 1.5.x install: the column is nullable, and rows without a
     // brand have accumulated duplicate handles because nothing stopped them.
     loosenBrandIdOnAutomations();
@@ -107,6 +110,8 @@ it('stamps, disambiguates and tightens when an existing install upgrades', funct
 });
 
 it('is a no-op when run twice', function () {
+    $this->schemaWasChanged();
+
     insertAutomationRow(['handle' => 'welcome']);
 
     (require UNIQUENESS_MIGRATION)->up();

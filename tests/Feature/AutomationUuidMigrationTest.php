@@ -70,6 +70,10 @@ class AutomationUuidMigrationTest extends TestCase
      */
     private function dropAutomationUuid(): void
     {
+        // DDL commits under MySQL, so the damage outlives the test's rollback:
+        // make the next test migrate afresh.
+        $this->schemaWasChanged();
+
         $indexes = collect(Schema::getIndexes('automation_runs'))
             ->filter(fn (array $index) => in_array('automation_uuid', $index['columns'] ?? [], true))
             ->pluck('name')

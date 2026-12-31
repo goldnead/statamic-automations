@@ -64,6 +64,10 @@ function checkBookingRow(array $overrides = []): array
 beforeEach(function (): void {
     Carbon::setTestNow('2026-10-20 12:00:00');
 
+    // Creating (and below, dropping) a table is DDL: under MySQL it commits what
+    // RefreshDatabase had open, so the next test must migrate afresh.
+    $this->schemaWasChanged();
+
     // The table of the booking addon, with the columns of its migration.
     Schema::create('bookings', function (Blueprint $table): void {
         $table->id();

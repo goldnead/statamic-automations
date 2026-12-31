@@ -298,6 +298,9 @@ it('keeps the stored secret when an update sends the placeholder or nothing', fu
 })->with([ConnectionsController::PLACEHOLDER, '', null]);
 
 it('lists nodes and resolves handles while the connection tables are missing', function () {
+    // Dropped for good under MySQL (DDL commits); the next test migrates afresh.
+    $this->schemaWasChanged();
+
     Schema::drop('automation_connection_operations');
     Schema::drop('automation_connections');
     AutomationConnectionOperation::flushCache();

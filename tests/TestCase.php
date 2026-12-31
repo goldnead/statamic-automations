@@ -5,11 +5,14 @@ namespace Goldnead\StatamicAutomations\Tests;
 use Goldnead\StatamicAutomations\ServiceProvider;
 use Goldnead\StatamicAutomations\Tests\Feature\RouteParameterCollisionTest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Statamic\Facades\CP\Nav;
 use Statamic\Facades\User;
 use Statamic\Providers\StatamicServiceProvider;
 use Statamic\Testing\AddonTestCase;
+
+use function Orchestra\Testbench\load_migration_paths;
 
 /**
  * Booted through Statamic's own AddonTestCase rather than a hand-rolled
@@ -46,8 +49,6 @@ abstract class TestCase extends AddonTestCase
         // on the nav, so accepting the call is enough.
         Nav::shouldReceive('extend');
 
-        $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
-
         // Statamic's AddonServiceProvider runs bootAddon() inside a
         // Statamic::booted(...) callback. Under the old hand-rolled Testbench
         // bed those callbacks never fired and this had to force the call. With
@@ -59,6 +60,55 @@ abstract class TestCase extends AddonTestCase
         // otherwise fail in a hundred confusing ways.
         expect(app('router')->getRoutes()->getByName('statamic.cp.statamic-automations.automations.index'))
             ->not->toBeNull('The addon provider did not boot; bootAddon() never ran.');
+    }
+
+    /**
+     * The addon's own tables, plus whatever a subclass adds through
+     * {@see extraMigrationPaths()}.
+     *
+     * This hook, not setUp(), on purpose. Testbench runs RefreshDatabase
+     * inside parent::setUp(); a loadMigrationsFrom() call made after it sees
+     * the database already migrated and falls back to migrating those paths
+     * itself for this one test and rolling them back in tearDown, and the
+     * rollback resets RefreshDatabase's "migrated" flag, so the NEXT test
+     * runs migrate:fresh over every migration again. Paths registered here
+     * are merely added to the one migrate:fresh per process.
+     *
+     * load_migration_paths() rather than loadMigrationsFrom(): from the
+     * second test on, the flag is already set when this hook runs and
+     * loadMigrationsFrom() would migrate and roll back again. The application
+     * is new for every test, so the paths must be registered every time, but
+     * they must never be run here.
+     */
+    protected function defineDatabaseMigrations(): void
+    {
+        load_migration_paths($this->app, [
+            __DIR__.'/../database/migrations',
+            ...$this->extraMigrationPaths(),
+        ]);
+    }
+
+    /**
+     * Further migration paths of one test bed.
+     *
+     * @return list<string>
+     */
+    protected function extraMigrationPaths(): array
+    {
+        return [];
+    }
+
+    /**
+     * Run a test body that changes the schema (drops a table or a column).
+     *
+     * Under MySQL DDL commits implicitly, so what the body did survives the
+     * rollback RefreshDatabase relies on and every later test would meet a
+     * damaged schema. Marking the database as not migrated makes the next test
+     * run migrate:fresh again. Under SQLite in memory it costs nothing.
+     */
+    protected function schemaWasChanged(): void
+    {
+        RefreshDatabaseState::$migrated = false;
     }
 
     /**
