@@ -169,6 +169,12 @@ parameters:
 			path: src/Http/Controllers/EmailTemplatePreviewController.php
 
 		-
+			message: '#^Call to an undefined method Statamic\\Contracts\\Entries\\QueryBuilder\:\:where\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Thumbnails/MailThumbnails.php
+
+		-
 			message: '#^Call to static method resolve\(\) on an unknown class Goldnead\\EmailTemplates\\Facades\\EmailTemplates\.$#'
 			identifier: class.notFound
 			count: 4

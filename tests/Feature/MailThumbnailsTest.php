@@ -1,5 +1,6 @@
 <?php
 
+use Goldnead\EmailTemplates\Facades\EmailTemplates;
 use Goldnead\StatamicAutomations\Contracts\MailThumbnailRenderer;
 use Goldnead\StatamicAutomations\Http\Resources\AutomationResource;
 use Goldnead\StatamicAutomations\Jobs\RenderMailThumbnails;
@@ -9,6 +10,8 @@ use Goldnead\StatamicAutomations\Thumbnails\MailThumbnails;
 use Goldnead\StatamicAutomations\Thumbnails\NullMailRenderer;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Statamic\Facades\Collection as CollectionFacade;
+use Statamic\Facades\Entry;
 
 /**
  * A picture of the mail on the `send_email` node, as the canvas tile.
@@ -186,4 +189,34 @@ it('renders through the queued job by automation id', function (): void {
     // A deleted automation is a job that finds nothing.
     (new RenderMailThumbnails(999999))->handle(app(MailThumbnails::class));
     expect($this->renderer->seen)->toHaveCount(1);
+});
+
+it('drops the picture once the template behind the mail is edited', function (): void {
+    require_once __DIR__.'/../Fixtures/EmailTemplatesStub.php';
+    EmailTemplates::reset();
+    EmailTemplates::$entries = ['welcome' => ['title' => 'W', 'subject' => 'S', 'body' => '<p>x</p>']];
+
+    CollectionFacade::make('et_templates')->title('Email Templates')->save();
+    $entry = tap(Entry::make()->collection('et_templates')->locale('default')->slug('welcome')
+        ->data(['title' => 'W', 'content' => 'eins']))->save();
+
+    ($this->mail)('mail_1', 'S', '<p>x</p>')->update(['config' => ['template' => 'welcome', 'body' => '<p>x</p>']]);
+    app(MailThumbnails::class)->render($this->automation->fresh(['nodes']));
+
+    $thumb = fn () => (new AutomationResource($this->automation->fresh(['nodes', 'edges'])))->toArray(request())['nodes'][0]['thumbnail'];
+    expect($thumb())->toBeString();
+
+    $entry->data(['title' => 'W', 'content' => 'zwei'])->save();
+
+    expect($thumb())->toBeNull();
+
+    // A second brand may carry the same slug: editing that one counts too.
+    $other = tap(Entry::make()->collection('et_templates')->locale('default')->slug('welcome')
+        ->data(['title' => 'W2', 'content' => 'drei']))->save();
+    app(MailThumbnails::class)->render($this->automation->fresh(['nodes']));
+    expect($thumb())->toBeString();
+
+    $other->data(['title' => 'W2', 'content' => 'vier'])->save();
+
+    expect($thumb())->toBeNull();
 });
