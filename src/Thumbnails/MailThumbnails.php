@@ -67,19 +67,24 @@ class MailThumbnails
     public static function fingerprint(array $config): string
     {
         $template = (string) ($config['template'] ?? '');
-
-        return sha1(json_encode([
+        $parts = [
             'template' => $template,
             'subject' => (string) ($config['subject'] ?? ''),
             'body' => (string) ($config['body'] ?? ''),
-            'content' => self::templateContent($template),
-        ]) ?: '');
+        ];
+
+        // Only with a template, so the pictures of inline mails keep their names.
+        if (($content = self::templateContent($template)) !== '') {
+            $parts['content'] = $content;
+        }
+
+        return sha1(json_encode($parts) ?: '');
     }
 
     /**
-     * What the template says today, so that editing it changes the file name. Every
-     * brand's entry of that slug counts: the CP request and the queued render do not
-     * share a brand, and both must arrive at the same name.
+     * What the template says today, so that editing it changes the file name. Looked
+     * up without a brand: the CP request and the queued render do not share one, and
+     * both must arrive at the same name.
      *
      * ponytail: the email layout is not included; a layout edit shows after the next node change.
      */
@@ -90,10 +95,10 @@ class MailThumbnails
         }
 
         try {
-            return Entry::whereCollection('et_templates')
-                ->filter(fn ($entry) => $entry->slug() === $slug)
-                ->map(fn ($entry) => $entry->id().':'.json_encode($entry->data()->all()))
-                ->sort()->implode('|');
+            // One indexed lookup per node; a missing collection is simply no entry.
+            $entry = Entry::findBySlug($slug, 'et_templates');
+
+            return $entry ? (string) json_encode($entry->data()->all()) : '';
         } catch (\Throwable $e) {
             Log::warning('statamic-automations: mail template '.$slug.' could not be read: '.$e->getMessage());
 
