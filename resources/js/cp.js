@@ -10,6 +10,7 @@
  */
 
 import '../css/cp.css';
+import './support/csrf';
 
 import Dashboard from './pages/Dashboard.vue';
 import AutomationsIndex from './pages/Automations/Index.vue';
