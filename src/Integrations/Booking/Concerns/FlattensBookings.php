@@ -71,7 +71,7 @@ trait FlattensBookings
         // request that ran out, so nobody is named then.
         $expired = $this->propertyOf($event, 'expired');
         $unknown = $expired || ($expired === null && ($booking->status ?? null) === 'rejected');
-        $zoomId =($booking->type_snapshot['conference_provider'] ?? null) === 'zoom' ? ($meta['conference']['id'] ?? null) : null;
+        $zoomId = ($booking->type_snapshot['conference_provider'] ?? null) === 'zoom' ? ($meta['conference']['id'] ?? null) : null;
 
         return [
             'cancellation_reason' => $reason === '' ? null : $reason,
