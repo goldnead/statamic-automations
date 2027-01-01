@@ -90,7 +90,10 @@ class MailThumbnails
         }
 
         try {
-            return Entry::query()->where('collection', 'et_templates')->where('slug', $slug)->get()
+            $query = Entry::query()->where('collection', 'et_templates');
+            $query->where('slug', $slug);
+
+            return collect($query->get())
                 ->map(fn ($entry) => $entry->id().':'.json_encode($entry->data()->all()))
                 ->sort()->implode('|');
         } catch (\Throwable $e) {
