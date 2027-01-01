@@ -67,11 +67,15 @@ trait FlattensBookings
         $native = str_starts_with((string) ($booking->endpoint ?? ''), 'native:');
         $reason = $byGuest === null ? ''
             : mb_substr(trim((string) ($meta['cancel_reason'] ?? $this->propertyOf($event, 'payload')['cancellationReason'] ?? '')), 0, 500);
-        $zoomId = ($booking->type_snapshot['conference_provider'] ?? null) === 'zoom' ? ($meta['conference']['id'] ?? null) : null;
+        // Older booking releases send no `expired`: their `rejected` may be a
+        // request that ran out, so nobody is named then.
+        $expired = $this->propertyOf($event, 'expired');
+        $unknown = $expired || ($expired === null && ($booking->status ?? null) === 'rejected');
+        $zoomId =($booking->type_snapshot['conference_provider'] ?? null) === 'zoom' ? ($meta['conference']['id'] ?? null) : null;
 
         return [
             'cancellation_reason' => $reason === '' ? null : $reason,
-            'cancelled_by' => $byGuest === null || ! $native || $this->propertyOf($event, 'expired')
+            'cancelled_by' => $byGuest === null || ! $native || $unknown
                 ? null : ($byGuest ? 'guest' : 'host'),
             'previous_external_id' => $this->propertyOf($event, 'previousExternalId'),
             'previous_scheduled_at' => $this->dateOf($this->propertyOf($event, 'previousScheduledAt')),

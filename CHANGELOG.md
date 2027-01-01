@@ -4,7 +4,7 @@
 
 ### Added
 
-- The booking triggers carry `booking.cancellation_reason`, `booking.cancelled_by` (`guest` or `host`), `booking.previous_external_id`, `booking.previous_scheduled_at` and `booking.conference_id` (Zoom only). A field that does not apply is empty.
+- The booking triggers carry `booking.cancellation_reason`, `booking.cancelled_by` (`guest` or `host`), `booking.previous_external_id`, `booking.previous_scheduled_at` and `booking.conference_id` (Zoom only). A field that does not apply is empty. `previous_scheduled_at` needs a statamic-booking release after 1.11.1, and `conference_id` is empty on `booking.made` for a new Zoom meeting.
 
 ### Fixed
 

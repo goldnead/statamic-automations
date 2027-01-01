@@ -29,6 +29,14 @@ it('does not guess who cancelled an expired or a provider booking', function (ar
     'provider' => [['endpoint' => 'beratung'], ['payload' => ['cancellationReason' => ' sick ']], 'sick'],
 ]);
 
+it('names the host for a cancellation, but not for a rejection an older booking may have let expire', function () {
+    $by = fn (string $status) => (new BookingCancelledTrigger)
+        ->buildContext((object) ['booking' => eventBooking(['status' => $status]), 'payload' => [], 'byGuest' => false], [])
+        ->all()['booking']['cancelled_by'];
+
+    expect($by('cancelled'))->toBe('host')->and($by('rejected'))->toBeNull();
+});
+
 it('flattens the previous appointment and the zoom id', function () {
     $event = (object) [
         'booking' => eventBooking(['type_snapshot' => ['conference_provider' => 'zoom'], 'meta' => ['conference' => ['id' => '987']]]),
