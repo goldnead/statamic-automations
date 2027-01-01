@@ -243,10 +243,37 @@ return [
         'commission_earned' => [
             'label' => 'Partner: Provision verdient',
             'description' => 'Wenn ein Verkauf einem Partner eine Provision oder einen Anteil aus einer Umsatzteilung bringt.',
+            'fields' => [
+                'kind' => [
+                    'label' => 'Art',
+                    'help' => 'Leer lassen für jede Art.',
+                    'options' => [
+                        'sale' => 'Verkauf',
+                        'recurring' => 'Folgezahlung',
+                        'bump' => 'Order-Bump',
+                        'upsell' => 'Upsell',
+                        'jv' => 'Umsatzteilung',
+                    ],
+                ],
+            ],
         ],
         'commission_reversed' => [
             'label' => 'Partner: Provision zurückgenommen',
             'description' => 'Wenn eine Provision nach einer Erstattung, einer Rückbuchung oder von Hand zurückgenommen wird.',
+            'fields' => [
+                'kind' => [
+                    'label' => 'Art',
+                    'help' => 'Leer lassen für jede Art. Eine schon ausgezahlte Provision kommt als „Nach der Auszahlung zurückgeholt“, egal wofür sie verdient wurde.',
+                    'options' => [
+                        'sale' => 'Verkauf',
+                        'recurring' => 'Folgezahlung',
+                        'bump' => 'Order-Bump',
+                        'upsell' => 'Upsell',
+                        'jv' => 'Umsatzteilung',
+                        'clawback' => 'Nach der Auszahlung zurückgeholt',
+                    ],
+                ],
+            ],
         ],
         'partner_applied' => [
             'label' => 'Partner: Bewerbung eingegangen',

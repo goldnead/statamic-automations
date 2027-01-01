@@ -11,6 +11,8 @@
 - Builder: editing an email template no longer leaves the old picture of the mail on its node. The tile is empty until the next save of the flow renders it again. This also applies once, after the update, to every mail that uses a template.
 - Control Panel requests no longer answer 419 when the browser holds a second `XSRF-TOKEN` cookie (for example from a production site on the same parent domain): the bundle now sends the session token as `X-CSRF-TOKEN`. The committed build was rebuilt.
 
+- The German CP shows the “Kind” filter of the two affiliate commission triggers (label, help and choices) in German. Stored values are unchanged.
+
 ## 2.46.0 — 2026-12-26
 
 ### Added

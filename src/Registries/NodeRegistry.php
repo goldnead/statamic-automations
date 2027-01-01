@@ -153,6 +153,38 @@ class NodeRegistry
     }
 
     /**
+     * Config field texts for the CP, under `{handle}.fields.{field}`: `label`,
+     * `help` and `options.{value}`. Values and handles never change.
+     *
+     * @param  array<int, array<string, mixed>>  $schema
+     * @return array<int, array<string, mixed>>
+     */
+    protected function translateSchema(string $handle, array $schema): array
+    {
+        foreach ($schema as $i => $field) {
+            if (! is_string($field['handle'] ?? null)) {
+                continue;
+            }
+
+            $key = "{$handle}.fields.{$field['handle']}";
+
+            foreach (['label', 'help'] as $text) {
+                if (is_string($field[$text] ?? null)) {
+                    $schema[$i][$text] = $this->translate("{$key}.{$text}", $field[$text]);
+                }
+            }
+
+            foreach (is_array($field['options'] ?? null) ? $field['options'] : [] as $j => $option) {
+                if (is_array($option) && is_string($option['value'] ?? null) && is_string($option['label'] ?? null)) {
+                    $schema[$i]['options'][$j]['label'] = $this->translate("{$key}.options.{$option['value']}", $option['label']);
+                }
+            }
+        }
+
+        return $schema;
+    }
+
+    /**
      * The labels of a spec's fixed outputs, translated for the CP the same way
      * as the node's own label: `{handle}.outputs.{output}`. Only the copy sent
      * to the canvas is touched — `outputSpec()` itself, which the validator
@@ -263,7 +295,7 @@ class NodeRegistry
             'label' => $this->translate("{$entry['handle']}.label", $class::label()),
             'description' => $this->translate("{$entry['handle']}.description", $class::description()),
             'group' => $this->translate('groups.'.$class::group(), $class::group()),
-            'schema' => $this->withCommonFields($entry['kind'], $class::schema()),
+            'schema' => $this->translateSchema($entry['handle'], $this->withCommonFields($entry['kind'], $class::schema())),
             'supports_test_mode' => $class::supportsTestMode(),
             // The node's output handles, as a spec the canvas resolves
             // against the node's live config. Present on every node, so the

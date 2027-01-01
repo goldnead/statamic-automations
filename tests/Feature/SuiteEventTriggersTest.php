@@ -461,6 +461,26 @@ class SuiteEventTriggersTest extends TestCase
         $this->assertTrue((new AT\CommissionReversedTrigger)->matches(new CommissionReversed($row), ['kind' => 'clawback']));
     }
 
+    public function test_the_commission_filters_speak_german_in_the_cp_and_keep_their_values(): void
+    {
+        app()->setLocale('de');
+
+        foreach (['affiliates.commission_earned', 'affiliates.commission_reversed'] as $handle) {
+            $kind = app(NodeRegistry::class)->describe($handle)['schema'][0];
+            $labels = array_column($kind['options'], 'label', 'value');
+
+            $this->assertSame('Art', $kind['label']);
+            $this->assertSame('Verkauf', $labels['sale']);
+            $this->assertSame('Folgezahlung', $labels['recurring']);
+            $this->assertSame('Umsatzteilung', $labels['jv']);
+            $this->assertStringStartsWith('Leer lassen', $kind['help']);
+        }
+
+        $this->assertSame('Nach der Auszahlung zurückgeholt', $labels['clawback']);
+        // The class itself stays English, for exports and tests.
+        $this->assertSame('Sale', AT\CommissionEarnedTrigger::schema()[0]['options'][0]['label']);
+    }
+
     // --- the whole path, once per group -------------------------------------
 
     public function test_a_payments_event_starts_a_run(): void
