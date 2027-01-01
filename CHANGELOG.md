@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- The booking triggers carry `booking.cancellation_reason`, `booking.cancelled_by` (`guest` or `host`), `booking.previous_external_id`, `booking.previous_scheduled_at` and `booking.conference_id` (Zoom only). A field that does not apply is empty.
+
 ### Fixed
 
 - Builder: editing an email template no longer leaves the old picture of the mail on its node. The tile is empty until the next save of the flow renders it again. This also applies once, after the update, to every mail that uses a template.

@@ -49,6 +49,33 @@ trait FlattensBookings
             'meeting_url' => $booking->meeting_url ?? null,
             'cancelled_at' => $this->dateOf($booking->cancelled_at ?? null),
             ...$this->eventTypeOf($event, $booking),
+            ...$this->eventFieldsOf($event, $booking),
+        ];
+    }
+
+    /**
+     * What the event knows beyond the row. Only a cancellation has
+     * `byGuest`, only a reschedule has `previousExternalId`. Who cancelled
+     * stays null for a provider's booking and for a request that ran out.
+     *
+     * @return array<string, string|null>
+     */
+    private function eventFieldsOf(object|array $event, object $booking): array
+    {
+        $meta = is_array($booking->meta ?? null) ? $booking->meta : [];
+        $byGuest = $this->propertyOf($event, 'byGuest');
+        $native = str_starts_with((string) ($booking->endpoint ?? ''), 'native:');
+        $reason = $byGuest === null ? ''
+            : mb_substr(trim((string) ($meta['cancel_reason'] ?? $this->propertyOf($event, 'payload')['cancellationReason'] ?? '')), 0, 500);
+        $zoomId = ($booking->type_snapshot['conference_provider'] ?? null) === 'zoom' ? ($meta['conference']['id'] ?? null) : null;
+
+        return [
+            'cancellation_reason' => $reason === '' ? null : $reason,
+            'cancelled_by' => $byGuest === null || ! $native || $this->propertyOf($event, 'expired')
+                ? null : ($byGuest ? 'guest' : 'host'),
+            'previous_external_id' => $this->propertyOf($event, 'previousExternalId'),
+            'previous_scheduled_at' => $this->dateOf($this->propertyOf($event, 'previousScheduledAt')),
+            'conference_id' => $zoomId === null ? null : (string) $zoomId,
         ];
     }
 
@@ -107,6 +134,11 @@ trait FlattensBookings
             'price_cents' => 'integer',
             'currency' => 'string',
             'answers' => 'array',
+            'cancellation_reason' => 'string',
+            'cancelled_by' => 'string',
+            'previous_external_id' => 'string',
+            'previous_scheduled_at' => 'string',
+            'conference_id' => 'string',
         ];
     }
 
