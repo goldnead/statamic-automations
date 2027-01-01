@@ -96,7 +96,7 @@ class MailThumbnails
 
         try {
             // One indexed lookup per node; a missing collection is simply no entry.
-            $entry = Entry::findBySlug($slug, 'et_templates');
+            $entry = Entry::query()->where('collection', 'et_templates')->where('slug', $slug)->first();
 
             return $entry ? (string) json_encode($entry->data()->all()) : '';
         } catch (\Throwable $e) {
