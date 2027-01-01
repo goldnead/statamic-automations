@@ -8,6 +8,7 @@ use Goldnead\StatamicAutomations\Models\Automation;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Statamic\Facades\Entry;
 
 /**
  * The picture of a `send_email` node's mail, shown as a tile on the canvas.
@@ -20,9 +21,8 @@ use Illuminate\Support\Facades\Storage;
  * mails are not, hence the HMAC: not a secret link, but not a listing either.
  *
  * Rendered from sample data, like the preview in the node stack, never from a
- * real contact. **Known gap:** the template's content is not part of the
- * fingerprint, only its slug. Editing a template does not refresh the tile
- * until the node itself changes; there is no force command yet.
+ * real contact. An edited template changes the name too; the tile comes back
+ * with the next render.
  */
 class MailThumbnails
 {
@@ -66,11 +66,38 @@ class MailThumbnails
     /** @param  array<string, mixed>  $config */
     public static function fingerprint(array $config): string
     {
+        $template = (string) ($config['template'] ?? '');
+
         return sha1(json_encode([
-            'template' => (string) ($config['template'] ?? ''),
+            'template' => $template,
             'subject' => (string) ($config['subject'] ?? ''),
             'body' => (string) ($config['body'] ?? ''),
+            'content' => self::templateContent($template),
         ]) ?: '');
+    }
+
+    /**
+     * What the template says today, so that editing it changes the file name. Every
+     * brand's entry of that slug counts: the CP request and the queued render do not
+     * share a brand, and both must arrive at the same name.
+     *
+     * ponytail: the email layout is not included; a layout edit shows after the next node change.
+     */
+    private static function templateContent(string $slug): string
+    {
+        if ($slug === '' || ! class_exists(Entry::class)) {
+            return '';
+        }
+
+        try {
+            return Entry::query()->where('collection', 'et_templates')->where('slug', $slug)->get()
+                ->map(fn ($entry) => $entry->id().':'.json_encode($entry->data()->all()))
+                ->sort()->implode('|');
+        } catch (\Throwable $e) {
+            Log::warning('statamic-automations: mail template '.$slug.' could not be read: '.$e->getMessage());
+
+            return '';
+        }
     }
 
     /** @param  array<string, mixed>  $config */
