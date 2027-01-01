@@ -209,4 +209,14 @@ it('drops the picture once the template behind the mail is edited', function ():
     $entry->data(['title' => 'W', 'content' => 'zwei'])->save();
 
     expect($thumb())->toBeNull();
+
+    // A second brand may carry the same slug: editing that one counts too.
+    $other = tap(Entry::make()->collection('et_templates')->locale('default')->slug('welcome')
+        ->data(['title' => 'W2', 'content' => 'drei']))->save();
+    app(MailThumbnails::class)->render($this->automation->fresh(['nodes']));
+    expect($thumb())->toBeString();
+
+    $other->data(['title' => 'W2', 'content' => 'vier'])->save();
+
+    expect($thumb())->toBeNull();
 });

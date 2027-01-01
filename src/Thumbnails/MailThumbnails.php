@@ -95,10 +95,11 @@ class MailThumbnails
         }
 
         try {
-            // One indexed lookup per node; a missing collection is simply no entry.
-            $entry = Entry::query()->where('collection', 'et_templates')->where('slug', $slug)->first();
-
-            return $entry ? (string) json_encode($entry->data()->all()) : '';
+            // One indexed lookup per node; a missing collection is simply no entry. All
+            // brands and sites of the slug count, because either may be the one shown.
+            return Entry::query()->where('collection', 'et_templates')->where('slug', $slug)->get()
+                ->map(fn ($entry) => $entry->id().':'.json_encode($entry->data()->all()))
+                ->sort()->implode('|');
         } catch (\Throwable $e) {
             Log::warning('statamic-automations: mail template '.$slug.' could not be read: '.$e->getMessage());
 
